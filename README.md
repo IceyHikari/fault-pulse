@@ -78,8 +78,9 @@ uv run plot.py --help
 ```
 
 The event count, magnitude threshold and selected events' UTC date range in the
-caption follow the data actually plotted. Marker sizes keep the same magnitude
-scale across filters. Lowering the threshold includes more locally detected
+caption follow the data actually plotted. The horizontal axis keeps the full
+snapshot's observed time span, and marker sizes keep the same magnitude scale
+across filters. Lowering the threshold includes more locally detected
 events; it does not make the sample globally uniform.
 
 Custom output paths are relative to your current directory. Parent directories

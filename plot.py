@@ -8,7 +8,7 @@
 import argparse
 import json
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import matplotlib.dates as mdates
@@ -25,24 +25,25 @@ DATA = HERE / "data" / FILE
 OUT = HERE / "out"
 
 
-def load_events(path, minimum_magnitude):
-    """Return the fields used by the picture for each qualifying earthquake."""
+def load_events(path):
+    """Return plottable earthquakes and the time span of the source observations."""
     document = json.loads(path.read_text(encoding="utf-8"))
     events = []
+    observed_times = []
     for feature in document["features"]:
         properties = feature["properties"]
+        event_time = datetime.fromtimestamp(
+            properties["time"] / 1000, tz=timezone.utc
+        )
+        observed_times.append(event_time)
         magnitude = properties["mag"]
         coordinates = feature["geometry"]["coordinates"]
         if (
             properties.get("type") != "earthquake"
             or magnitude is None
-            or magnitude < minimum_magnitude
             or len(coordinates) < 3
         ):
             continue
-        event_time = datetime.fromtimestamp(
-            properties["time"] / 1000, tz=timezone.utc
-        )
         events.append(
             {
                 "time": event_time,
@@ -51,7 +52,7 @@ def load_events(path, minimum_magnitude):
                 "place": properties["place"] or "Unnamed location",
             }
         )
-    return events
+    return events, observed_times
 
 
 def magnitude_threshold(value):
@@ -80,7 +81,11 @@ def main():
     args = parser.parse_args()
     if args.output.suffix.lower() not in {".png", ".svg"}:
         parser.error("--output must end in .png or .svg")
-    events = load_events(DATA, args.min_magnitude)
+    earthquakes, observed_times = load_events(DATA)
+    events = [
+        event for event in earthquakes
+        if event["magnitude"] >= args.min_magnitude
+    ]
     if not events:
         parser.error(f"no earthquakes match magnitude {args.min_magnitude:g}+")
     times = [event["time"] for event in events]
@@ -132,11 +137,15 @@ def main():
 
     ax.axhline(0, color="#e7f0f4", linewidth=1.0, alpha=0.9)
     ax.set_ylim(650, -22)
-    ax.set_xlim(min(time_numbers), max(time_numbers))
+    window_start, window_end = min(observed_times), max(observed_times)
+    if window_start == window_end:
+        window_start -= timedelta(hours=12)
+        window_end += timedelta(hours=12)
+    ax.set_xlim(window_start, window_end)
     ax.xaxis_date()
     ax.xaxis.set_major_locator(mdates.AutoDateLocator(minticks=5, maxticks=9))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
-    ax.set_xlabel("THIRTY DAYS OF RECORDED TIME · UTC", color="#9eafb9", labelpad=14)
+    ax.set_xlabel("SNAPSHOT TIME · UTC", color="#9eafb9", labelpad=14)
     ax.set_ylabel("REPORTED DEPTH RELATIVE TO REFERENCE · KM", color="#9eafb9", labelpad=14)
     ax.set_title(
         "FAULT PULSE",
