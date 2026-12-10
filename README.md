@@ -78,6 +78,13 @@ uv run plot.py --min-magnitude 4 --output out/magnitude-4.csv
 uv run plot.py --help
 ```
 
+To use another local USGS monthly GeoJSON snapshot, pass `--input`. The
+command reads that file directly and leaves the bundled snapshot untouched.
+
+```sh
+uv run plot.py --input ./another-month.geojson --output out/another-month.svg
+```
+
 The event count, magnitude threshold and selected events' UTC date range in the
 caption follow the data actually plotted. The horizontal axis keeps the full
 snapshot's observed time span, and marker sizes keep the same magnitude scale
@@ -88,7 +95,7 @@ Custom output paths are relative to your current directory. Parent directories
 are created as needed, and an existing file at the chosen path is overwritten.
 CSV exports the same filtered earthquakes in UTC time order, with USGS event
 ID, UTC timestamp, reported magnitude, magnitude type and depth in kilometres.
-Use the event ID to look up the original record in the bundled GeoJSON.
+Use the event ID to look up the original record in the input GeoJSON.
 A threshold matching no earthquakes reports an error before writing output.
 The bundled data stays fixed.
 

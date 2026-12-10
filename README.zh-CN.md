@@ -44,13 +44,20 @@ uv run plot.py --min-magnitude 4 --output out/magnitude-4.csv
 uv run plot.py --help
 ```
 
+已有其他 USGS 月度 GeoJSON 快照时，可以用 `--input` 指定本地文件。
+命令直接读取该文件，仓库自带的快照会保留。
+
+```sh
+uv run plot.py --input ./another-month.geojson --output out/another-month.svg
+```
+
 图上的数量、震级门槛及所选事件的 UTC 日期范围随实际筛选结果变化。横轴保留整个
 快照的观测时间范围，圆点大小也使用同一套震级编码，方便对照不同筛选结果。
 降低门槛会纳入更多局部监测到的小地震，不代表数据更均匀。
 
 自定义输出路径相对于当前工作目录，所需父目录会自动创建，同名文件会被覆盖。
 CSV 按 UTC 时间排序，包含与绘图相同的地震记录，列出 USGS 事件编号、UTC 时间、
-报告震级、震级类型与深度（千米）。可以用事件编号在原始 GeoJSON 中查找对应记录。
+报告震级、震级类型与深度（千米）。可以用事件编号在输入的 GeoJSON 中查找对应记录。
 若没有事件符合条件，命令会在写入前报错。
 
 ## 反馈
