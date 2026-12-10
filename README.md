@@ -1,5 +1,10 @@
 # Fault Pulse
 
+A reproducible seismic score: thirty days of USGS earthquake observations,
+drawn with Python and Matplotlib.
+
+[中文说明](README.zh-CN.md) · [Full-size artwork](out/plot.png) · [Process notes](PROCESS.md)
+
 ![A thirty-day seismic score plotting earthquake time, reported depth and magnitude](out/plot.png)
 
 ## The phenomenon
@@ -60,3 +65,32 @@ rather than downloading a new feed. It creates `out/plot.png`, overwriting that
 image if it already exists. Open the PNG after the command finishes; no plot
 window is opened. Keeping the bundled snapshot preserves the time period
 described above.
+
+### Make your own view
+
+Use the same snapshot with a different magnitude threshold, or export a vector
+image for closer inspection and sharing:
+
+```sh
+uv run plot.py --min-magnitude 4 --output out/magnitude-4.svg
+uv run plot.py --min-magnitude 5 --output out/magnitude-5.png
+uv run plot.py --help
+```
+
+The event count, magnitude threshold and selected events' UTC date range in the
+caption follow the data actually plotted. Marker sizes keep the same magnitude
+scale across filters. Lowering the threshold includes more locally detected
+events; it does not make the sample globally uniform.
+
+Custom output paths are relative to your current directory. Parent directories
+are created as needed, and an existing file at the chosen path is overwritten.
+Only PNG and SVG output are supported. A threshold matching no earthquakes
+reports an error without writing an image. None of these commands refreshes or
+modifies the bundled data.
+
+## Feedback
+
+Ideas for improving legibility, the visual encoding or reproducibility are
+welcome in [Issues](https://github.com/IceyHikari/fault-pulse/issues). Include the
+command you tried and the result you expected. See [PROCESS.md](PROCESS.md) for
+the design decisions and iteration history.

@@ -5,7 +5,9 @@
 
 """Turn a cached USGS earthquake snapshot into a thirty-day seismic score."""
 
+import argparse
 import json
+import math
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -52,13 +54,40 @@ def load_events(path, minimum_magnitude):
     return events
 
 
+def magnitude_threshold(value):
+    """Reject non-finite thresholds instead of silently producing an empty plot."""
+    number = float(value)
+    if not math.isfinite(number):
+        raise argparse.ArgumentTypeError("magnitude must be a finite number")
+    return number
+
+
+def marker_size(magnitude):
+    # Keep the visual scale consistent when the filter changes.
+    return 5 + max(0, magnitude - 2.25) ** 3 * 7
+
+
 def main():
-    events = load_events(DATA, MIN_MAGNITUDE)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--min-magnitude", type=magnitude_threshold, default=MIN_MAGNITUDE,
+        help="minimum reported earthquake magnitude (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--output", type=Path, default=OUT / PICTURE,
+        help="destination .png or .svg; relative paths use your current directory",
+    )
+    args = parser.parse_args()
+    if args.output.suffix.lower() not in {".png", ".svg"}:
+        parser.error("--output must end in .png or .svg")
+    events = load_events(DATA, args.min_magnitude)
+    if not events:
+        parser.error(f"no earthquakes match magnitude {args.min_magnitude:g}+")
     times = [event["time"] for event in events]
     time_numbers = mdates.date2num(times)
     magnitudes = [event["magnitude"] for event in events]
     depths = [event["depth"] for event in events]
-    print(f"{DATA.name}: {len(events)} events at M{MIN_MAGNITUDE}+ ")
+    print(f"{DATA.name}: {len(events)} events at M{args.min_magnitude:g}+")
     print(
         f"magnitude {min(magnitudes):.2f} to {max(magnitudes):.2f}; "
         f"depth {min(depths):.2f} to {max(depths):.2f} km"
@@ -77,7 +106,7 @@ def main():
         LineCollection(stems, colors=stem_colours, linewidths=0.45, alpha=0.18)
     )
 
-    sizes = [5 + (magnitude - MIN_MAGNITUDE + 0.25) ** 3 * 7 for magnitude in magnitudes]
+    sizes = [marker_size(magnitude) for magnitude in magnitudes]
     points = ax.scatter(
         time_numbers,
         depths,
@@ -117,10 +146,13 @@ def main():
         color="#f4f0e6",
         pad=28,
     )
+    first, last = min(times), max(times)
+    first_label = first.strftime("%d %b %Y" if first.year != last.year else "%d %b")
+    date_range = f"{first_label}—{last:%d %b %Y}".upper()
     ax.text(
         0,
         1.025,
-        "2,067 EARTHQUAKES OF MAGNITUDE 2.5+ · 18 AUG—17 SEP 2026",
+        f"{len(events):,} EARTHQUAKES OF MAGNITUDE {args.min_magnitude:g}+ · {date_range}",
         transform=ax.transAxes,
         fontsize=11,
         color="#c3d0d7",
@@ -151,7 +183,7 @@ def main():
     for magnitude in (3.0, 5.0, 6.5):
         handle = ax.scatter(
             [], [],
-            s=5 + (magnitude - MIN_MAGNITUDE + 0.25) ** 3 * 7,
+            s=marker_size(magnitude),
             facecolors="none",
             edgecolors="#dce5e9",
             linewidths=0.8,
@@ -177,10 +209,10 @@ def main():
     )
     fig.subplots_adjust(left=0.07, right=0.735, bottom=0.12, top=0.88)
 
-    OUT.mkdir(exist_ok=True)
-    fig.savefig(OUT / PICTURE, dpi=180)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(args.output, dpi=180)
     plt.close(fig)
-    print(f"saved out/{PICTURE}")
+    print(f"saved {args.output}")
 
 
 if __name__ == "__main__":
