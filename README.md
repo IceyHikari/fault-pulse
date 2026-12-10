@@ -74,6 +74,7 @@ image for closer inspection and sharing:
 ```sh
 uv run plot.py --min-magnitude 4 --output out/magnitude-4.svg
 uv run plot.py --min-magnitude 5 --output out/magnitude-5.png
+uv run plot.py --min-magnitude 4 --output out/magnitude-4.csv
 uv run plot.py --help
 ```
 
@@ -85,9 +86,11 @@ events; it does not make the sample globally uniform.
 
 Custom output paths are relative to your current directory. Parent directories
 are created as needed, and an existing file at the chosen path is overwritten.
-Only PNG and SVG output are supported. A threshold matching no earthquakes
-reports an error without writing an image. None of these commands refreshes or
-modifies the bundled data.
+CSV exports the same filtered earthquakes in UTC time order, with USGS event
+ID, UTC timestamp, reported magnitude, magnitude type and depth in kilometres.
+Use the event ID to look up the original record in the bundled GeoJSON.
+A threshold matching no earthquakes reports an error before writing output.
+The bundled data stays fixed.
 
 ## Feedback
 

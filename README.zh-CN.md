@@ -40,6 +40,7 @@ uv 会根据脚本声明准备 Python 3.10 或更新版本及 Matplotlib；首�
 ```sh
 uv run plot.py --min-magnitude 4 --output out/magnitude-4.svg
 uv run plot.py --min-magnitude 5 --output out/magnitude-5.png
+uv run plot.py --min-magnitude 4 --output out/magnitude-4.csv
 uv run plot.py --help
 ```
 
@@ -48,7 +49,9 @@ uv run plot.py --help
 降低门槛会纳入更多局部监测到的小地震，不代表数据更均匀。
 
 自定义输出路径相对于当前工作目录，所需父目录会自动创建，同名文件会被覆盖。
-支持 PNG 和 SVG；若没有事件符合条件，则报错且不写图片。原始数据不会被改写。
+CSV 按 UTC 时间排序，包含与绘图相同的地震记录，列出 USGS 事件编号、UTC 时间、
+报告震级、震级类型与深度（千米）。可以用事件编号在原始 GeoJSON 中查找对应记录。
+若没有事件符合条件，命令会在写入前报错。
 
 ## 反馈
 
