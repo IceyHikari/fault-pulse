@@ -6,6 +6,7 @@
 """Turn a cached USGS earthquake snapshot into a thirty-day seismic score."""
 
 import argparse
+import csv
 import json
 import math
 from datetime import datetime, timedelta, timezone
@@ -46,8 +47,10 @@ def load_events(path):
             continue
         events.append(
             {
+                "id": feature["id"],
                 "time": event_time,
                 "magnitude": float(magnitude),
+                "magnitude_type": properties.get("magType") or "",
                 "depth": float(coordinates[2]),
                 "place": properties["place"] or "Unnamed location",
             }
@@ -68,6 +71,18 @@ def marker_size(magnitude):
     return 5 + max(0, magnitude - 2.25) ** 3 * 7
 
 
+def save_csv(path, events):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as output:
+        writer = csv.writer(output)
+        writer.writerow(["event_id", "time_utc", "magnitude", "magnitude_type", "depth_km"])
+        for event in sorted(events, key=lambda event: (event["time"], event["id"])):
+            writer.writerow([
+                event["id"], event["time"].isoformat(), event["magnitude"],
+                event["magnitude_type"], event["depth"],
+            ])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -76,11 +91,12 @@ def main():
     )
     parser.add_argument(
         "--output", type=Path, default=OUT / PICTURE,
-        help="destination .png or .svg; relative paths use your current directory",
+        help="destination .png, .svg or .csv; relative paths use your current directory",
     )
     args = parser.parse_args()
-    if args.output.suffix.lower() not in {".png", ".svg"}:
-        parser.error("--output must end in .png or .svg")
+    output_format = args.output.suffix.lower()
+    if output_format not in {".png", ".svg", ".csv"}:
+        parser.error("--output must end in .png, .svg or .csv")
     earthquakes, observed_times = load_events(DATA)
     events = [
         event for event in earthquakes
@@ -88,11 +104,16 @@ def main():
     ]
     if not events:
         parser.error(f"no earthquakes match magnitude {args.min_magnitude:g}+")
+    print(f"{DATA.name}: {len(events)} events at M{args.min_magnitude:g}+")
+    if output_format == ".csv":
+        save_csv(args.output, events)
+        print(f"saved {args.output}")
+        return
+
     times = [event["time"] for event in events]
     time_numbers = mdates.date2num(times)
     magnitudes = [event["magnitude"] for event in events]
     depths = [event["depth"] for event in events]
-    print(f"{DATA.name}: {len(events)} events at M{args.min_magnitude:g}+")
     print(
         f"magnitude {min(magnitudes):.2f} to {max(magnitudes):.2f}; "
         f"depth {min(depths):.2f} to {max(depths):.2f} km"
