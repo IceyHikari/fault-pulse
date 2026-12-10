@@ -12,7 +12,9 @@ The USGS feed is fetched once so that the artwork is based on a fixed thirty-day
 snapshot and can be regenerated without internet access.
 """
 
+import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import requests
 
@@ -28,14 +30,39 @@ def fetch(url, path):
         print(f"data/{path.name} is already here ({path.stat().st_size // 1024} KB). "
               "Delete it to fetch again.")
         return path
-    DATA.mkdir(exist_ok=True)
     print(f"asking {url}")
     reply = requests.get(url, timeout=60, headers={"User-Agent": "SD5913 PolyU student"})
     reply.raise_for_status()
-    path.write_bytes(reply.content)      # the raw reply, byte for byte: what arrived is what gets committed
+    payload = reply.content
+    try:
+        snapshot = json.loads(payload)
+    except ValueError as error:
+        raise ValueError("USGS response is not valid JSON; no snapshot was saved") from error
+    if (
+        not isinstance(snapshot, dict)
+        or snapshot.get("type") != "FeatureCollection"
+        or not isinstance(snapshot.get("features"), list)
+    ):
+        raise ValueError("USGS response is not a GeoJSON FeatureCollection; no snapshot was saved")
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Publish the completed raw reply without replacing another downloader's file.
+    with NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", delete=False) as pending:
+        staged = Path(pending.name)
+        try:
+            pending.write(payload)
+            pending.close()
+            path.hardlink_to(staged)
+        except FileExistsError:
+            return path
+        finally:
+            staged.unlink(missing_ok=True)
     print(f"saved data/{path.name} ({path.stat().st_size // 1024} KB). Now: git add data")
     return path
 
 
 if __name__ == "__main__":
-    fetch(URL, DATA / FILE)
+    try:
+        fetch(URL, DATA / FILE)
+    except (OSError, ValueError, requests.RequestException) as error:
+        raise SystemExit(error) from error
