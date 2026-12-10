@@ -29,6 +29,12 @@ OUT = HERE / "out"
 def load_events(path):
     """Return plottable earthquakes and the time span of the source observations."""
     document = json.loads(path.read_text(encoding="utf-8"))
+    if (
+        not isinstance(document, dict)
+        or document.get("type") != "FeatureCollection"
+        or not isinstance(document.get("features"), list)
+    ):
+        raise ValueError("expected a GeoJSON FeatureCollection with a features list")
     events = []
     observed_times = []
     for feature in document["features"]:
@@ -86,6 +92,10 @@ def save_csv(path, events):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--input", type=Path, default=DATA,
+        help="source USGS GeoJSON snapshot (default: the bundled snapshot)",
+    )
+    parser.add_argument(
         "--min-magnitude", type=magnitude_threshold, default=MIN_MAGNITUDE,
         help="minimum reported earthquake magnitude (default: %(default)s)",
     )
@@ -97,14 +107,23 @@ def main():
     output_format = args.output.suffix.lower()
     if output_format not in {".png", ".svg", ".csv"}:
         parser.error("--output must end in .png, .svg or .csv")
-    earthquakes, observed_times = load_events(DATA)
+    try:
+        if args.input.resolve() == args.output.resolve():
+            parser.error("--input and --output must refer to different files")
+        if args.output.exists() and args.input.samefile(args.output):
+            parser.error("--input and --output must refer to different files")
+        earthquakes, observed_times = load_events(args.input)
+    except OSError as error:
+        parser.error(f"cannot read {args.input}: {error.strerror or error}")
+    except (KeyError, TypeError, ValueError, OverflowError) as error:
+        parser.error(f"invalid USGS GeoJSON snapshot {args.input}: {error}")
     events = [
         event for event in earthquakes
         if event["magnitude"] >= args.min_magnitude
     ]
     if not events:
         parser.error(f"no earthquakes match magnitude {args.min_magnitude:g}+")
-    print(f"{DATA.name}: {len(events)} events at M{args.min_magnitude:g}+")
+    print(f"{args.input.name}: {len(events)} events at M{args.min_magnitude:g}+")
     if output_format == ".csv":
         save_csv(args.output, events)
         print(f"saved {args.output}")
